@@ -138,7 +138,11 @@ async function captureSite(url: string): Promise<Buffer> {
   const page = await browser.newPage()
   try {
     await page.setViewport({ width: CAPTURE_WIDTH, height: CAPTURE_HEIGHT })
-    await page.goto(url, { waitUntil: 'networkidle2', timeout: CAPTURE_TIMEOUT_MS })
+    try {
+      await page.goto(url, { waitUntil: 'networkidle2', timeout: CAPTURE_TIMEOUT_MS })
+    } catch {
+      // 持续轮询的页面可能永远达不到 networkidle2，超时仍按已渲染内容截图
+    }
     await new Promise((r) => setTimeout(r, 600))
     const shot = await page.screenshot({ type: 'jpeg', quality: 78 })
     return Buffer.from(shot)
