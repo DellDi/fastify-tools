@@ -499,7 +499,7 @@ export default function PagesAuditPage() {
                     <TableHead>站点 / URL</TableHead>
                     <TableHead className="w-14 text-right">文件</TableHead>
                     <TableHead className="w-20 text-right">大小</TableHead>
-                    <TableHead className="w-[168px]">更新时间</TableHead>
+                    <TableHead className="w-[104px]">更新时间</TableHead>
                     <TableHead className="w-[132px] text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -526,7 +526,7 @@ export default function PagesAuditPage() {
                       <TableCell className="py-1.5">
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex items-center gap-2">
-                            <span className="min-w-0 truncate font-mono font-medium">{site.slug}</span>
+                            <span className="min-w-0 truncate font-mono font-medium" title={site.slug}>{site.slug}</span>
                             {site.hasIndexHtml ? (
                               <Badge variant="secondary" className="h-5 shrink-0 text-xs">有首页</Badge>
                             ) : (
@@ -555,8 +555,8 @@ export default function PagesAuditPage() {
                       </TableCell>
                       <TableCell className="py-1.5 text-right">{site.files}</TableCell>
                       <TableCell className="py-1.5 text-right">{formatSize(site.sizeBytes)}</TableCell>
-                      <TableCell className="py-1.5 text-xs">
-                        {formatDate(new Date(site.mtime).toISOString())}
+                      <TableCell className="py-1.5 text-xs" title={formatDate(new Date(site.mtime).toISOString())}>
+                        {formatShortTime(new Date(site.mtime).toISOString())}
                       </TableCell>
                       <TableCell className="py-1.5 text-right">
                         <div className="flex items-center justify-end gap-0.5">
