@@ -84,8 +84,24 @@ interface PagesResponse {
 }
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || ''
-const SITE_PAGE_SIZE = 8
-const LOG_PAGE_SIZE = 8
+const SITE_ROW_FALLBACK = 67
+const LOG_ROW_FALLBACK = 57
+const MIN_ROWS = 3
+const MAX_ROWS = 100
+
+function computeVisibleRows(
+  container: HTMLElement | null,
+  rowSelector: string,
+  fallbackRowHeight: number
+): number {
+  if (!container) return 0
+  const headHeight = container.querySelector('thead')?.getBoundingClientRect().height ?? 0
+  const measured = container.querySelector(rowSelector)?.getBoundingClientRect().height
+  const rowHeight = measured && measured > 0 ? measured : fallbackRowHeight
+  const available = container.clientHeight - headHeight - 4
+  if (available <= 0) return 0
+  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.floor(available / rowHeight)))
+}
 
 const initialPagination = (pageSize: number): PaginationInfo => ({
   total: 0,
@@ -185,13 +201,18 @@ export default function PagesAuditPage() {
   const [sites, setSites] = useState<SiteInfo[]>([])
   const [logs, setLogs] = useState<DeployLogEntry[]>([])
   const [sitesPagination, setSitesPagination] = useState<PaginationInfo>(
-    initialPagination(SITE_PAGE_SIZE)
+    initialPagination(0)
   )
   const [logsPagination, setLogsPagination] = useState<PaginationInfo>(
-    initialPagination(LOG_PAGE_SIZE)
+    initialPagination(0)
   )
   const [sitePage, setSitePage] = useState(1)
   const [logPage, setLogPage] = useState(1)
+  const [sitePageSize, setSitePageSize] = useState(0)
+  const [logPageSize, setLogPageSize] = useState(0)
+  const sitesAreaRef = useRef<HTMLDivElement>(null)
+  const logsAreaRef = useRef<HTMLDivElement>(null)
+  const pageSizeRef = useRef({ site: 0, log: 0 })
   const [loading, setLoading] = useState(true)
   const [selectedSlugs, setSelectedSlugs] = useState<Set<string>>(new Set())
   const [pendingDeleteSlugs, setPendingDeleteSlugs] = useState<string[] | null>(null)
@@ -206,14 +227,45 @@ export default function PagesAuditPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
 
+  const measurePageSizes = useCallback(() => {
+    const nextSite = computeVisibleRows(sitesAreaRef.current, 'tbody tr[data-site-row]', SITE_ROW_FALLBACK)
+    const nextLog = computeVisibleRows(logsAreaRef.current, '[data-log-entry]', LOG_ROW_FALLBACK)
+    const prev = pageSizeRef.current
+    if (nextSite && nextSite !== prev.site) {
+      if (prev.site) setSitePage(1)
+      prev.site = nextSite
+      setSitePageSize(nextSite)
+    }
+    if (nextLog && nextLog !== prev.log) {
+      if (prev.log) setLogPage(1)
+      prev.log = nextLog
+      setLogPageSize(nextLog)
+    }
+  }, [])
+
+  useEffect(() => {
+    measurePageSizes()
+    const targets = [sitesAreaRef.current, logsAreaRef.current].filter(
+      (el): el is HTMLDivElement => !!el
+    )
+    const observer = new ResizeObserver(() => measurePageSizes())
+    for (const el of targets) observer.observe(el)
+    return () => observer.disconnect()
+  }, [measurePageSizes])
+
+  useEffect(() => {
+    measurePageSizes()
+  }, [sites.length, logs.length, measurePageSizes])
+
   const fetchData = useCallback(async () => {
+    if (!sitePageSize || !logPageSize) return
     setLoading(true)
     try {
       const params = new URLSearchParams({
         sitePage: String(sitePage),
-        sitePageSize: String(SITE_PAGE_SIZE),
+        sitePageSize: String(sitePageSize),
         logPage: String(logPage),
-        logPageSize: String(LOG_PAGE_SIZE),
+        logPageSize: String(logPageSize),
       })
       const res = await fetch(`${basePath}/api/pages?${params}`)
       const data = (await res.json().catch(() => ({}))) as PagesResponse
@@ -227,7 +279,7 @@ export default function PagesAuditPage() {
         data.sitesPagination || {
           total: nextSites.length,
           page: sitePage,
-          pageSize: SITE_PAGE_SIZE,
+          pageSize: sitePageSize,
           totalPages: 1,
         }
       )
@@ -235,7 +287,7 @@ export default function PagesAuditPage() {
         data.logsPagination || {
           total: nextLogs.length,
           page: logPage,
-          pageSize: LOG_PAGE_SIZE,
+          pageSize: logPageSize,
           totalPages: 1,
         }
       )
@@ -248,7 +300,7 @@ export default function PagesAuditPage() {
     } finally {
       setLoading(false)
     }
-  }, [sitePage, logPage, toast])
+  }, [sitePage, logPage, sitePageSize, logPageSize, toast])
 
   useEffect(() => {
     fetchData()
@@ -421,10 +473,12 @@ export default function PagesAuditPage() {
         <Card className="flex min-h-[420px] xl:min-h-0 flex-col overflow-hidden">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-sm font-medium">站点列表</span>
-            <span className="text-xs text-muted-foreground">每页 {SITE_PAGE_SIZE} 个</span>
+            <span className="text-xs text-muted-foreground">
+              每页 {sitePageSize || '-'} 个（按屏幕高度自适应）
+            </span>
           </div>
           <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div ref={sitesAreaRef} className="min-h-0 flex-1 overflow-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -458,7 +512,7 @@ export default function PagesAuditPage() {
                     </TableRow>
                   )}
                   {sites.map((site) => (
-                    <TableRow key={site.slug} data-state={selectedSlugs.has(site.slug) ? 'selected' : undefined}>
+                    <TableRow key={site.slug} data-site-row data-state={selectedSlugs.has(site.slug) ? 'selected' : undefined}>
                       <TableCell className="px-3 py-1.5">
                         <Checkbox
                           aria-label={`选择 ${site.slug}`}
@@ -556,14 +610,14 @@ export default function PagesAuditPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div ref={logsAreaRef} className="min-h-0 flex-1 overflow-auto">
               {logs.length === 0 && (
                 <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
                   {loading ? '加载中...' : '暂无记录'}
                 </div>
               )}
               {logs.map((log, i) => (
-                <div key={`${log.ts}-${i}`} className="border-b px-3 py-2 text-sm last:border-b-0">
+                <div key={`${log.ts}-${i}`} data-log-entry className="border-b px-3 py-2 text-sm last:border-b-0">
                   <div className="flex items-center gap-2">
                     {log.action === 'deploy' ? (
                       <Badge variant="secondary" className="h-5 text-xs">部署</Badge>
