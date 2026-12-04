@@ -479,7 +479,7 @@ export default function PagesAuditPage() {
           </div>
           <CardContent className="flex min-h-0 flex-1 flex-col p-0">
             <div ref={sitesAreaRef} className="min-h-0 flex-1 overflow-auto">
-              <Table>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-9 px-3">
@@ -526,11 +526,11 @@ export default function PagesAuditPage() {
                       <TableCell className="py-1.5">
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex items-center gap-2">
-                            <span className="truncate font-mono font-medium">{site.slug}</span>
+                            <span className="min-w-0 truncate font-mono font-medium">{site.slug}</span>
                             {site.hasIndexHtml ? (
-                              <Badge variant="secondary" className="h-5 text-xs">有首页</Badge>
+                              <Badge variant="secondary" className="h-5 shrink-0 text-xs">有首页</Badge>
                             ) : (
-                              <Badge variant="outline" className="h-5 text-xs">无 index.html</Badge>
+                              <Badge variant="outline" className="h-5 shrink-0 text-xs">无 index.html</Badge>
                             )}
                           </div>
                           <div className="flex items-center gap-1">
@@ -538,7 +538,7 @@ export default function PagesAuditPage() {
                               href={site.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="max-w-[340px] truncate font-mono text-xs text-blue-600 hover:underline"
+                              className="min-w-0 max-w-[340px] truncate font-mono text-xs text-blue-600 hover:underline"
                             >
                               {site.url}
                             </a>
