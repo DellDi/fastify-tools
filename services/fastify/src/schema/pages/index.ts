@@ -1,5 +1,12 @@
 import { Type } from '@sinclair/typebox'
 
+const pagination = Type.Object({
+  total: Type.Number({ description: '总条数。' }),
+  page: Type.Number({ description: '当前页码，从 1 开始。' }),
+  pageSize: Type.Number({ description: '每页条数。' }),
+  totalPages: Type.Number({ description: '总页数。' }),
+})
+
 export const pagesDeploy = {
   description:
     '部署静态站点。上传 zip 包解压到 pages 站点目录，返回 https://<slug>.<PAGES_BASE_DOMAIN> 访问地址。可传 slug 字段指定子域名（重复部署会覆盖同名站点），否则随机生成。',
@@ -26,8 +33,14 @@ export const pagesDeploy = {
 }
 
 export const pagesList = {
-  description: '列出全部已部署站点及最近部署/删除审计日志。',
+  description: '分页列出已部署站点及部署/删除审计日志。',
   tags: ['pages'],
+  querystring: Type.Object({
+    sitePage: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
+    sitePageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 8 })),
+    logPage: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
+    logPageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 8 })),
+  }),
   response: {
     200: Type.Object({
       sites: Type.Array(
@@ -40,6 +53,7 @@ export const pagesList = {
           hasIndexHtml: Type.Boolean(),
         })
       ),
+      sitesPagination: pagination,
       logs: Type.Array(
         Type.Object({
           ts: Type.String(),
@@ -51,6 +65,7 @@ export const pagesList = {
           via: Type.Optional(Type.String({ description: 'http | mcp' })),
         })
       ),
+      logsPagination: pagination,
     }),
   },
 }
@@ -66,4 +81,25 @@ export const pagesDelete = {
     400: Type.Object({ error: Type.String() }),
     404: Type.Object({ error: Type.String() }),
   },
+}
+
+export const pagesBatchDelete = {
+  description: '批量删除站点目录。单个站点不存在不会中断其他站点删除。',
+  tags: ['pages'],
+  body: Type.Object({
+    slugs: Type.Array(Type.String(), { minItems: 1, maxItems: 100 }),
+  }),
+  response: {
+    200: Type.Object({
+      deleted: Type.Array(Type.String()),
+      missing: Type.Array(Type.String()),
+    }),
+    400: Type.Object({ error: Type.String() }),
+  },
+}
+
+export const pagesDownload = {
+  description: '把站点当前目录内容重新打包为 zip 下载；不保存历史部署包。',
+  tags: ['pages'],
+  params: Type.Object({ slug: Type.String() }),
 }
