@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "dell-pages": {
+      "url": "https://delldiagi.top/fastify/mcp",
+      "transport": "http",
+      "headers": {
+        "Authorization": "Bearer <YOUR_TOKEN>"
+      }
+    },
+    "browsermcp": {
+      "command": "/Users/dsy/.browsermcp/bin/browsermcp-launcher",
+      "args": [
+        "stdio"
+      ]
+    },
+    "delldi-upload": {
+      "url": "https://mcp.delldiagi.top/mcp",
+      "transport": "http",
+      "headers": {
+        "Authorization": "Bearer <YOUR_TOKEN>"
+      }
+    }
+  }
+}
