@@ -164,6 +164,13 @@ interface CaptureJob {
 const queuedSlugs = new Set<string>()
 let queueTail: Promise<void> = Promise.resolve()
 
+async function closeBrowserIfIdle(): Promise<void> {
+  if (queuedSlugs.size > 0 || !browserPromise) return
+  const browser = await browserPromise.catch(() => null)
+  browserPromise = null
+  await browser?.close().catch(() => {})
+}
+
 async function runCaptureJob(job: CaptureJob): Promise<void> {
   const url = `https://${job.slug}.${job.baseDomain}`
   try {
@@ -178,6 +185,8 @@ async function runCaptureJob(job: CaptureJob): Promise<void> {
     job.log(`[pages-thumb] ${job.slug} 截图失败: ${err instanceof Error ? err.message : err}`)
   } finally {
     queuedSlugs.delete(job.slug)
+    // 队列清空后关闭 Chromium，避免小内存服务器上长期常驻
+    await closeBrowserIfIdle()
   }
 }
 
