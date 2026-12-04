@@ -51,6 +51,9 @@ export const pagesList = {
           sizeBytes: Type.Number(),
           mtime: Type.Number({ description: '站点最后更新时间，毫秒时间戳。' }),
           hasIndexHtml: Type.Boolean(),
+          thumbnailUrl: Type.Optional(
+            Type.String({ description: '缩略图 OSS 地址；未生成时缺省。' })
+          ),
         })
       ),
       sitesPagination: pagination,

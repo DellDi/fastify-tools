@@ -56,6 +56,7 @@ interface SiteInfo {
   sizeBytes: number
   mtime: number
   hasIndexHtml: boolean
+  thumbnailUrl?: string
 }
 
 interface DeployLogEntry {
@@ -174,6 +175,8 @@ function SiteThumbnail({
   site: SiteInfo
   onPreview: () => void
 }) {
+  const [imgError, setImgError] = useState(false)
+  const showImage = site.thumbnailUrl && !imgError
   return (
     <button
       type="button"
@@ -181,17 +184,21 @@ function SiteThumbnail({
       className="group relative block h-[54px] w-24 overflow-hidden rounded-md border bg-muted text-left"
       title={`预览 ${site.slug}`}
     >
-      <div className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground">
-        加载预览
-      </div>
-      <iframe
-        src={site.url}
-        title={`${site.slug} 缩略预览`}
-        loading="lazy"
-        sandbox="allow-scripts allow-same-origin"
-        tabIndex={-1}
-        className="pointer-events-none relative h-[432px] w-[768px] origin-top-left scale-[0.125] border-0 bg-background"
-      />
+      {!showImage && (
+        <div className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground">
+          {site.thumbnailUrl ? '加载失败' : '生成中...'}
+        </div>
+      )}
+      {showImage && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={site.thumbnailUrl}
+          alt={`${site.slug} 缩略图`}
+          loading="lazy"
+          className="h-full w-full object-cover object-top"
+          onError={() => setImgError(true)}
+        />
+      )}
       <div className="absolute inset-0 transition group-hover:ring-2 group-hover:ring-primary group-hover:ring-inset" />
     </button>
   )

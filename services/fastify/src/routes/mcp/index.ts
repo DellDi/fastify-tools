@@ -11,6 +11,7 @@ import {
   appendDeployLog,
   SLUG_PATTERN,
 } from '@/utils/pages.js'
+import { enqueueThumbnailCapture } from '@/utils/page-thumbnails.js'
 
 const mcp: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
   const sitesDir = fastify.config.PAGES_SITES_DIR || '/srv/pages-sites'
@@ -87,6 +88,13 @@ const mcp: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
           sizeBytes,
           ip,
           via: 'mcp',
+        })
+        enqueueThumbnailCapture({
+          sitesDir,
+          baseDomain,
+          slug: result.slug,
+          token: fastify.config.BEARER_TOKEN,
+          log: (msg) => fastify.log.info(msg),
         })
         return {
           content: [

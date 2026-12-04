@@ -19,6 +19,12 @@ import {
   SLUG_PATTERN,
 } from '@/utils/pages.js'
 import { AppError } from '@/utils/errors.js'
+import {
+  enqueueThumbnailCapture,
+  readThumbnailMap,
+  removeThumbnailMapping,
+  scanMissingThumbnails,
+} from '@/utils/page-thumbnails.js'
 
 const MAX_ZIP_SIZE = 50 * 1024 * 1024 // zip 上传上限 50MB
 
@@ -40,6 +46,17 @@ const pages: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
     },
   })
 
+  // 服务启动后扫描补拍缺失的站点缩略图（后台串行，不阻塞启动）
+  const scanTimer = setTimeout(() => {
+    void scanMissingThumbnails(
+      sitesDir,
+      baseDomain,
+      fastify.config.BEARER_TOKEN,
+      (msg) => fastify.log.info(msg)
+    )
+  }, 5000)
+  scanTimer.unref()
+
   // 站点列表 + 审计日志（分页）
   fastify.get('', {
     schema: pagesList,
@@ -56,14 +73,16 @@ const pages: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
         logPage?: number
         logPageSize?: number
       }
-      const [siteResult, logResult] = await Promise.all([
+      const [siteResult, logResult, thumbMap] = await Promise.all([
         listSitesPage(sitesDir, sitePage, sitePageSize),
         readDeployLogPage(sitesDir, logPage, logPageSize),
+        readThumbnailMap(sitesDir),
       ])
       return {
         sites: siteResult.items.map((s) => ({
           ...s,
           url: `https://${s.slug}.${baseDomain}`,
+          thumbnailUrl: thumbMap[s.slug]?.url,
         })),
         sitesPagination: {
           total: siteResult.total,
@@ -112,6 +131,13 @@ const pages: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
           ip: req.ip,
           via: 'http',
         })
+        enqueueThumbnailCapture({
+          sitesDir,
+          baseDomain,
+          slug: result.slug,
+          token: fastify.config.BEARER_TOKEN,
+          log: (msg) => fastify.log.info(msg),
+        })
         return {
           ...result,
           url: `https://${result.slug}.${baseDomain}`,
@@ -148,6 +174,7 @@ const pages: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
             ip: req.ip,
             via: 'http',
           })
+          await removeThumbnailMapping(sitesDir, slug)
         } else {
           missing.push(slug)
         }
@@ -197,6 +224,7 @@ const pages: FastifyPluginAsyncTypebox = async (fastify): Promise<void> => {
           ip: req.ip,
           via: 'http',
         })
+        await removeThumbnailMapping(sitesDir, slug)
         return { deleted: true, slug }
       } catch (err) {
         if (err instanceof AppError) {
