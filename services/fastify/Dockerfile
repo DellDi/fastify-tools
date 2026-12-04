@@ -18,7 +18,8 @@ ENV PRISMA_ENGINES_MIRROR=${PRISMA_ENGINES_MIRROR}
 RUN pnpm config set registry ${NPM_REGISTRY}
 
 # 站点缩略图截图：无头 Chromium 及中文字体
-RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates font-freefont font-noto-cjk
+RUN sed -i 's#dl-cdn.alpinelinux.org#mirrors.aliyun.com#g' /etc/apk/repositories \
+    && apk add --no-cache chromium nss freetype harfbuzz ca-certificates font-freefont font-noto-cjk
 ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 
 # 复制工作区配置、根目录依赖和锁文件（确保依赖版本一致）
